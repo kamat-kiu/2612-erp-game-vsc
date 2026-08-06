@@ -168,7 +168,15 @@ function FactoryPhase({ state, update }: { state: GameState; update: (state: Gam
       <section className="metrics two"><InfoCard label="本部承認数量" value={`${state.approved}個`} accent /><InfoCard label="店舗の販売状況" value="非公開" muted /></section>
       <section className="decision-panel">
         <div><div className="eyebrow">YOUR DECISION</div><h2>実際の生産数量</h2><p>生産した分だけ原価が発生します。</p></div>
-        <NumberInput value={produced} onChange={setProduced} max={max} />
+        <div className="production-input">
+          <NumberInput value={produced} onChange={setProduced} max={max} />
+          {produced === SETTINGS.factoryCapacity && (
+            <p className="limit-message" role="status">上限に達しました。工場の生産能力は最大10個です。</p>
+          )}
+          {produced === max && max < SETTINGS.factoryCapacity && (
+            <p className="limit-message approval" role="status">本部の承認数量は最大{max}個です。</p>
+          )}
+        </div>
         <button className="primary" onClick={() => update({ ...state, produced, phase: 'accounting' })}>生産伝票を経理へ送る <span>→</span></button>
       </section>
     </main>
