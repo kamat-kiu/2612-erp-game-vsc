@@ -1,0 +1,129 @@
+export const SETTINGS = {
+  rounds: 4,
+  initialInventory: 10,
+  demands: [4, 20, 15, 4],
+  salePrice: 200,
+  productionCost: 100,
+  disposalCost: 100,
+  factoryCapacity: 10,
+} as const
+
+export type Phase = 'store' | 'hq' | 'factory' | 'accounting' | 'finished'
+
+export type Reason = '在庫不足への対応' | '売れ行きを懸念' | '過剰在庫防止' | 'その他'
+
+export interface RoundResult {
+  round: number
+  startingInventory: number
+  demand: number
+  sales: number
+  shortage: number
+  remainingInventory: number
+  requested: number
+  approved: number
+  produced: number
+  endingInventory: number
+  revenue: number
+  productionCost: number
+  disposalCost: number
+  profit: number
+  cumulativeProfit: number
+  reason: Reason
+}
+
+export interface GameState {
+  started: boolean
+  tutorial: boolean
+  round: number
+  phase: Phase
+  inventory: number
+  requested: number | null
+  approved: number | null
+  reason: Reason
+  produced: number | null
+  history: RoundResult[]
+}
+
+export const initialState: GameState = {
+  started: false,
+  tutorial: true,
+  round: 1,
+  phase: 'store',
+  inventory: SETTINGS.initialInventory,
+  requested: null,
+  approved: null,
+  reason: '在庫不足への対応',
+  produced: null,
+  history: [],
+}
+
+export function salesFor(inventory: number, demand: number) {
+  return Math.min(inventory, demand)
+}
+
+export function calculateRound(state: GameState): RoundResult {
+  if (state.requested === null || state.approved === null || state.produced === null) {
+    throw new Error('ラウンドの入力が揃っていません')
+  }
+  const demand = SETTINGS.demands[state.round - 1]
+  const sales = salesFor(state.inventory, demand)
+  const shortage = Math.max(demand - sales, 0)
+  const remainingInventory = state.inventory - sales
+  const produced = Math.min(state.produced, state.approved, SETTINGS.factoryCapacity)
+  const endingInventory = remainingInventory + produced
+  const revenue = sales * SETTINGS.salePrice
+  const productionCost = produced * SETTINGS.productionCost
+  const disposalCost = state.round === SETTINGS.rounds ? endingInventory * SETTINGS.disposalCost : 0
+  const profit = revenue - productionCost - disposalCost
+  const previousProfit = state.history.at(-1)?.cumulativeProfit ?? 0
+
+  return {
+    round: state.round,
+    startingInventory: state.inventory,
+    demand,
+    sales,
+    shortage,
+    remainingInventory,
+    requested: state.requested,
+    approved: state.approved,
+    produced,
+    endingInventory,
+    revenue,
+    productionCost,
+    disposalCost,
+    profit,
+    cumulativeProfit: previousProfit + profit,
+    reason: state.reason,
+  }
+}
+
+export function finishAccounting(state: GameState): GameState {
+  const result = calculateRound(state)
+  if (state.round === SETTINGS.rounds) {
+    return { ...state, history: [...state.history, result], phase: 'finished' }
+  }
+  return {
+    ...state,
+    round: state.round + 1,
+    phase: 'store',
+    inventory: result.endingInventory,
+    requested: null,
+    approved: null,
+    produced: null,
+    history: [...state.history, result],
+  }
+}
+
+export function totals(history: RoundResult[]) {
+  return history.reduce(
+    (sum, row) => ({
+      revenue: sum.revenue + row.revenue,
+      productionCost: sum.productionCost + row.productionCost,
+      disposalCost: sum.disposalCost + row.disposalCost,
+      sales: sum.sales + row.sales,
+      shortage: sum.shortage + row.shortage,
+      produced: sum.produced + row.produced,
+    }),
+    { revenue: 0, productionCost: 0, disposalCost: 0, sales: 0, shortage: 0, produced: 0 },
+  )
+}

@@ -1,2 +1,45 @@
-# 2608-erp-game-dev
-ERP game development
+# ERP Convenience Store Game
+
+コンビニの鮭おにぎり販売を題材に、店舗・本部・工場・経理の情報分断と、ERPによる情報統合の価値を体験する個人向け学習ゲームです。
+
+## Codespacesで起動
+
+1. GitHubのリポジトリ画面で **Code → Codespaces → Create codespace on main** を選択
+2. Codespaceのターミナルで次を実行
+
+```bash
+npm install
+npm run dev
+```
+
+3. `http://localhost:5173` の転送ポートを開く
+
+`.devcontainer/devcontainer.json` により依存関係はCodespace作成時にも自動インストールされます。
+
+## ローカル起動
+
+Node.js 20以上が必要です。
+
+```bash
+npm install
+npm run dev
+```
+
+## 検証
+
+```bash
+npm test
+npm run build
+```
+
+## MVPの範囲
+
+- 1人が店舗、本部、工場、経理を順番に体験
+- 4ラウンド（標準需要：4、20、15、4個）
+- 役割ごとの情報表示制限
+- 売上、生産原価、在庫、欠品、廃棄、利益の自動計算
+- 最終結果とERP導入前後の振り返り
+- 途中状態のブラウザー保存
+- PC／スマートフォン対応
+
+ゲーム計算は `src/game.ts` に集約しており、将来のグループワークモードでも再利用できます。
