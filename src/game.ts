@@ -27,7 +27,7 @@ export const GAME_SETTINGS: Record<GameModeId, GameSettings> = {
     salePrice: 200,
     productionCost: 100,
     disposalCost: 100,
-    factoryCapacity: 10,
+    factoryCapacity: 15,
   },
   'scm-erp': {
     rounds: 6,

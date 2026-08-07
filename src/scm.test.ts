@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialState } from './game'
+import { createInitialState, getGameSettings } from './game'
 import { advanceScmRound, getScmBriefing, submitScmDecision } from './scm'
 
 describe('SCM challenge', () => {
@@ -25,8 +25,12 @@ describe('SCM challenge', () => {
 
   it('SCM承認数を工場能力で制限する', () => {
     const submitted = submitScmDecision(createInitialState('scm'), 99)
-    expect(submitted.approved).toBe(10)
-    expect(submitted.history[0].produced).toBe(10)
+    expect(submitted.approved).toBe(15)
+    expect(submitted.history[0].produced).toBe(15)
+  })
+
+  it('ガイド付きプレイの工場能力は10個のまま維持する', () => {
+    expect(getGameSettings('guided').factoryCapacity).toBe(10)
   })
 
   it('確定後に次ラウンドへ進み、在庫を引き継ぐ', () => {
