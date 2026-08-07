@@ -65,7 +65,7 @@ function Header({ state }: { state: GameState }) {
   const settings = getGameSettings(state.mode)
   return (
     <header className="site-header">
-      <div className="brand"><span className="brand-mark">結</span><span>ERP LAB</span></div>
+      <div className="brand"><span className="brand-mark">ERP</span><span>ERP LAB</span></div>
       {state.started && state.phase !== 'finished' && (
         <div className="round-chip">ROUND <strong>{state.round}</strong> / {settings.rounds}</div>
       )}
@@ -75,10 +75,10 @@ function Header({ state }: { state: GameState }) {
 
 function ModeSelection({ onSelect }: { onSelect: (mode: GameModeId) => void }) {
   return (
-    <main className="mode-main">
+    <section className="mode-main" id="game-modes" aria-labelledby="mode-title">
       <section className="mode-heading">
         <div className="eyebrow">CHOOSE YOUR EXPERIENCE</div>
-        <h1>どの視点で、経営を体験しますか？</h1>
+        <h1 id="mode-title">どの視点で、経営を体験しますか？</h1>
         <p>ゲーム全体を理解するところから、情報が分断された組織での意思決定へ。学びに合わせてモードを選びます。</p>
       </section>
       <section className="mode-grid">
@@ -97,7 +97,7 @@ function ModeSelection({ onSelect }: { onSelect: (mode: GameModeId) => void }) {
         ))}
       </section>
       <p className="mode-note">現在は「ガイド付きプレイ」を利用できます。各モードは段階的に追加します。</p>
-    </main>
+    </section>
   )
 }
 
@@ -114,7 +114,7 @@ function Progress({ phase }: { phase: Phase }) {
   )
 }
 
-function Start({ onStart, onBack }: { onStart: (tutorial: boolean) => void; onBack: () => void }) {
+function Landing({ onStart, onExplore }: { onStart: (tutorial: boolean) => void; onExplore: () => void }) {
   return (
     <main className="landing">
       <section className="hero">
@@ -125,7 +125,7 @@ function Start({ onStart, onBack }: { onStart: (tutorial: boolean) => void; onBa
         <div className="start-actions">
           <button className="primary" onClick={() => onStart(true)}>ガイド付きで始める <span>→</span></button>
           <button className="secondary" onClick={() => onStart(false)}>すぐにプレイ</button>
-          <button className="text-button" onClick={onBack}>← モード選択へ戻る</button>
+          <button className="text-button" onClick={onExplore}>ほかのモードを見る ↓</button>
         </div>
       </section>
       <aside className="hero-visual" aria-label="おにぎり商品のイラスト">
@@ -273,13 +273,13 @@ export default function App() {
   const [state, setState] = useState<GameState>(restore)
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)), [state])
   const content = useMemo(() => {
-    if (state.mode === null) return <ModeSelection onSelect={(mode) => setState(createInitialState(mode))} />
-    if (!state.started) return <Start onStart={(tutorial) => setState({ ...createInitialState(state.mode), started: true, tutorial })} onBack={() => setState(createInitialState())} />
+    const startGuided = (tutorial: boolean) => setState({ ...createInitialState('guided'), started: true, tutorial })
+    if (state.mode === null || !state.started) return <><Landing onStart={startGuided} onExplore={() => document.getElementById('game-modes')?.scrollIntoView({ behavior: 'smooth' })} /><ModeSelection onSelect={() => startGuided(true)} /></>
     if (state.phase === 'store') return <StorePhase state={state} update={setState} />
     if (state.phase === 'hq') return <HqPhase state={state} update={setState} />
     if (state.phase === 'factory') return <FactoryPhase state={state} update={setState} />
     if (state.phase === 'accounting') return <AccountingPhase state={state} update={setState} />
-    return <Finished state={state} restart={() => setState(createInitialState(state.mode))} exit={() => setState(createInitialState())} />
+    return <Finished state={state} restart={() => setState({ ...createInitialState(state.mode), started: true, tutorial: state.tutorial })} exit={() => setState(createInitialState())} />
   }, [state])
 
   return <div className="app"><Header state={state} />{state.started && state.phase !== 'finished' && <Progress phase={state.phase} />}{content}<footer>ERP LAB · EDUCATIONAL BUSINESS SIMULATION</footer></div>
