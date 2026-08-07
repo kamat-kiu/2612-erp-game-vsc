@@ -8,6 +8,8 @@ export interface GameSettings {
   productionCost: number
   disposalCost: number
   factoryCapacity: number
+  erpCost?: number
+  erpAvailableFromRound?: number
 }
 
 export const GAME_SETTINGS: Record<GameModeId, GameSettings> = {
@@ -36,7 +38,9 @@ export const GAME_SETTINGS: Record<GameModeId, GameSettings> = {
     salePrice: 200,
     productionCost: 100,
     disposalCost: 100,
-    factoryCapacity: 10,
+    factoryCapacity: 15,
+    erpCost: 1000,
+    erpAvailableFromRound: 3,
   },
   group: {
     rounds: 6,
@@ -73,6 +77,7 @@ export interface RoundResult {
   revenue: number
   productionCost: number
   disposalCost: number
+  erpCost: number
   profit: number
   cumulativeProfit: number
   reason: Reason
@@ -90,6 +95,8 @@ export interface GameState {
   reason: Reason
   produced: number | null
   history: RoundResult[]
+  erpPurchased: boolean
+  erpPurchaseRound: number | null
 }
 
 export const initialState: GameState = {
@@ -104,6 +111,8 @@ export const initialState: GameState = {
   reason: '在庫不足への対応',
   produced: null,
   history: [],
+  erpPurchased: false,
+  erpPurchaseRound: null,
 }
 
 export function createInitialState(mode: GameModeId | null = null): GameState {
@@ -135,7 +144,10 @@ export function calculateRound(state: GameState): RoundResult {
   const revenue = sales * settings.salePrice
   const productionCost = produced * settings.productionCost
   const disposalCost = state.round === settings.rounds ? endingInventory * settings.disposalCost : 0
-  const profit = revenue - productionCost - disposalCost
+  const erpCost = state.mode === 'scm-erp' && state.erpPurchased && state.erpPurchaseRound === state.round
+    ? settings.erpCost ?? 0
+    : 0
+  const profit = revenue - productionCost - disposalCost - erpCost
   const previousProfit = state.history.at(-1)?.cumulativeProfit ?? 0
 
   return {
@@ -152,6 +164,7 @@ export function calculateRound(state: GameState): RoundResult {
     revenue,
     productionCost,
     disposalCost,
+    erpCost,
     profit,
     cumulativeProfit: previousProfit + profit,
     reason: state.reason,
@@ -182,10 +195,11 @@ export function totals(history: RoundResult[]) {
       revenue: sum.revenue + row.revenue,
       productionCost: sum.productionCost + row.productionCost,
       disposalCost: sum.disposalCost + row.disposalCost,
+      erpCost: sum.erpCost + (row.erpCost ?? 0),
       sales: sum.sales + row.sales,
       shortage: sum.shortage + row.shortage,
       produced: sum.produced + row.produced,
     }),
-    { revenue: 0, productionCost: 0, disposalCost: 0, sales: 0, shortage: 0, produced: 0 },
+    { revenue: 0, productionCost: 0, disposalCost: 0, erpCost: 0, sales: 0, shortage: 0, produced: 0 },
   )
 }

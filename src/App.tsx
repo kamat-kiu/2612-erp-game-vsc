@@ -12,6 +12,7 @@ import {
   type Reason,
 } from './game'
 import { GAME_MODES } from './modes'
+import { canPurchaseErp, erpCumulativeProfit, purchaseErp } from './erp'
 import { advanceScmRound, getScmBriefing, scmTotals, submitScmDecision } from './scm'
 
 const STORAGE_KEY = 'erp-convenience-store-game-v2'
@@ -97,7 +98,7 @@ function ModeSelection({ onSelect }: { onSelect: (mode: GameModeId) => void }) {
           </article>
         ))}
       </section>
-      <p className="mode-note">現在は「ガイド付きプレイ」と「SCMチャレンジ」を利用できます。各モードは段階的に追加します。</p>
+      <p className="mode-note">現在は「ガイド付きプレイ」「SCMチャレンジ」「SCM＋ERP」を利用できます。</p>
     </section>
   )
 }
@@ -252,16 +253,59 @@ function AccountingPhase({ state, update }: { state: GameState; update: (state: 
   )
 }
 
+function ErpPurchaseOffer({ state, update }: { state: GameState; update: (state: GameState) => void }) {
+  if (!canPurchaseErp(state)) return null
+  const settings = getGameSettings(state.mode)
+  return (
+    <section className="erp-purchase-offer">
+      <div>
+        <div className="eyebrow light">ERP INTRODUCTION OPTION</div>
+        <h2>ERPを導入しますか？</h2>
+        <p>導入後は、販売実績・現在庫・累計利益・過去の承認履歴をひとつのレポートで確認できます。</p>
+        <small>導入しないままプレイを続けることもできます。</small>
+      </div>
+      <div className="erp-purchase-action"><span>導入費</span><strong>{yen.format(settings.erpCost ?? 0)}</strong><button className="primary" onClick={() => update(purchaseErp(state))}>ERPを導入する <span>→</span></button></div>
+    </section>
+  )
+}
+
+function ErpReport({ state }: { state: GameState }) {
+  if (!state.erpPurchased) return null
+  const briefing = getScmBriefing(state)
+  return (
+    <details className="erp-report" open>
+      <summary><span>ERP</span><strong>ERP Report</strong><small>クリックして開閉</small></summary>
+      <div className="erp-live-metrics">
+        <InfoCard label={`R${state.round} 販売実績`} value={`${briefing.privateSales}個`} accent />
+        <InfoCard label="現在店舗在庫" value={`${briefing.privateRemainingInventory}個`} />
+        <InfoCard label="累計利益" value={yen.format(erpCumulativeProfit(state))} />
+        <InfoCard label="ERP導入ラウンド" value={`R${state.erpPurchaseRound}`} />
+      </div>
+      <div className="round-table-wrap">
+        <table className="round-table erp-history-table">
+          <thead><tr><th>Round</th><th>販売実績</th><th>ラウンド終了在庫</th><th>累計利益</th><th>過去承認</th></tr></thead>
+          <tbody>
+            {state.history.length === 0 && <tr><th colSpan={5}>完了済みのラウンドはありません</th></tr>}
+            {state.history.map((row) => <tr key={row.round}><th>R{row.round}</th><td>{row.sales}個</td><td>{row.endingInventory}個</td><td>{yen.format(row.cumulativeProfit)}</td><td>{row.approved}個</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      <p className="erp-report-note">※今ラウンドの利益は、生産数が確定した後に更新されます。</p>
+    </details>
+  )
+}
+
 function ScmDecisionPhase({ state, update }: { state: GameState; update: (state: GameState) => void }) {
   const settings = getGameSettings(state.mode)
   const briefing = getScmBriefing(state)
+  const isErpMode = state.mode === 'scm-erp'
   const [approved, setApproved] = useState(Math.min(briefing.storeRequest, settings.factoryCapacity))
   const [reason, setReason] = useState<Reason>('店舗発注を重視')
   const reasons: Reason[] = ['店舗発注を重視', '外部ニュースを重視', '需要変化を予測', '過剰在庫防止', 'その他']
 
   return (
     <main className="game-main scm-main">
-      <RoleIntro role="SCM CHALLENGE / 本部需給計画" title="限られた情報で、生産量を決める" text="店舗から届く発注依頼と外部ニュースだけを手掛かりに、工場へ承認する数量を決めてください。" />
+      <RoleIntro role={`${isErpMode ? 'SCM + ERP' : 'SCM CHALLENGE'} / 本部需給計画`} title={state.erpPurchased ? '統合情報を、意思決定に活かす' : '限られた情報で、生産量を決める'} text={state.erpPurchased ? 'ERPレポートと外部ニュースを組み合わせ、会社全体の利益を考えて承認数を決めてください。' : '店舗から届く発注依頼と外部ニュースを手掛かりに、工場へ承認する数量を決めてください。'} />
       <div className="scm-context"><span>あなたの担当</span><strong>SCM</strong><small>店舗・工場・経理はAIが担当</small></div>
 
       <section className="scm-inputs">
@@ -279,11 +323,14 @@ function ScmDecisionPhase({ state, update }: { state: GameState; update: (state:
         </article>
       </section>
 
-      <section className="hidden-information" aria-label="現在は利用できない社内情報">
+      {isErpMode && <ErpPurchaseOffer state={state} update={update} />}
+      {isErpMode && <ErpReport state={state} />}
+
+      {!state.erpPurchased && <section className="hidden-information" aria-label="現在は利用できない社内情報">
         <div><span>販売実績</span><strong>非公開</strong></div>
         <div><span>現在店舗在庫</span><strong>非公開</strong></div>
         <div><span>累計利益</span><strong>非公開</strong></div>
-      </section>
+      </section>}
 
       {state.history.length > 0 && <section className="approval-history"><span>あなたの過去の承認</span>{state.history.map((row) => <strong key={row.round}>R{row.round}　{row.approved}個</strong>)}</section>}
 
@@ -307,9 +354,9 @@ function ScmFeedbackPhase({ state, update }: { state: GameState; update: (state:
       <section className="ai-process">
         <div className="done"><span>01</span><div><small>SCM / あなた</small><strong>{result.approved}個を承認</strong></div></div>
         <div className="done"><span>02</span><div><small>FACTORY AI</small><strong>{result.produced}個を生産</strong></div></div>
-        <div className="done private"><span>03</span><div><small>ACCOUNTING AI</small><strong>経営成績を集計</strong><p>売上・在庫・利益はSCMに共有されません</p></div></div>
+        <div className={`done ${state.erpPurchased ? 'connected' : 'private'}`}><span>03</span><div><small>ACCOUNTING AI</small><strong>経営成績を集計</strong><p>{state.erpPurchased ? `販売 ${result.sales}個 · 終了在庫 ${result.endingInventory}個 · 累計利益 ${yen.format(result.cumulativeProfit)}` : '売上・在庫・利益はSCMに共有されません'}</p></div></div>
       </section>
-      <div className="guide warning">🔒 今見えていない情報も、企業内には存在しています。限られた情報のまま次の判断へ進みます。</div>
+      <div className={`guide ${state.erpPurchased ? '' : 'warning'}`}>{state.erpPurchased ? '✓ ERPにより、店舗・生産・経理の数字がSCMに共有されました。' : '🔒 今見えていない情報も、企業内には存在しています。限られた情報のまま次の判断へ進みます。'}</div>
       <button className="primary wide" onClick={() => update(advanceScmRound(state))}>{lastRound ? '全社の最終レポートを見る' : `ラウンド${state.round + 1}へ進む`} <span>→</span></button>
     </main>
   )
@@ -318,16 +365,17 @@ function ScmFeedbackPhase({ state, update }: { state: GameState; update: (state:
 function ScmFinished({ state, restart, exit }: { state: GameState; restart: () => void; exit: () => void }) {
   const sum = scmTotals(state.history)
   const serviceRate = Math.round((sum.sales / Math.max(sum.sales + sum.shortage, 1)) * 100)
+  const isErpMode = state.mode === 'scm-erp'
   return (
     <main className="results-main scm-results">
-      <div className="eyebrow">SCM CHALLENGE · FINAL REPORT</div><h1>全社情報を開示します</h1><p>6ラウンドを終え、経理AIが持っていた販売・在庫・利益の全情報が届きました。</p>
-      <section className="score"><span>最終利益</span><strong>{yen.format(sum.profit)}</strong><small>ERPなし · 限定情報での意思決定結果</small></section>
-      <section className="result-cards"><InfoCard label="販売数" value={`${sum.sales}個`} /><InfoCard label="欠品数" value={`${sum.shortage}個`} /><InfoCard label="需要充足率" value={`${serviceRate}%`} /><InfoCard label="廃棄コスト" value={yen.format(sum.disposalCost)} /></section>
+      <div className="eyebrow">{isErpMode ? 'SCM + ERP' : 'SCM CHALLENGE'} · FINAL REPORT</div><h1>{isErpMode ? 'ERPを使った経営結果' : '全社情報を開示します'}</h1><p>{isErpMode ? 'ERPで得た統合情報と、あなたの意思決定が最終利益にどう反映されたか確認しましょう。' : '6ラウンドを終え、経理AIが持っていた販売・在庫・利益の全情報が届きました。'}</p>
+      <section className="score"><span>最終利益</span><strong>{yen.format(sum.profit)}</strong><small>{state.erpPurchased ? `ERP導入 R${state.erpPurchaseRound} · 導入費 ${yen.format(sum.erpCost)}を反映` : 'ERPなし · 限定情報での意思決定結果'}</small></section>
+      <section className="result-cards"><InfoCard label="販売数" value={`${sum.sales}個`} /><InfoCard label="欠品数" value={`${sum.shortage}個`} /><InfoCard label="需要充足率" value={`${serviceRate}%`} />{isErpMode && <InfoCard label="ERP導入費" value={yen.format(sum.erpCost)} />}<InfoCard label="廃棄コスト" value={yen.format(sum.disposalCost)} /></section>
 
       <section className="round-table-panel"><div className="eyebrow">INFORMATION REVEALED</div><h2>ラウンド別の全社実績</h2><div className="round-table-wrap"><table className="round-table"><thead><tr><th>Round</th><th>需要</th><th>販売</th><th>店舗発注</th><th>SCM承認</th><th>生産</th><th>終了在庫</th><th>利益</th></tr></thead><tbody>{state.history.map((row) => <tr key={row.round}><th>R{row.round}</th><td>{row.demand}</td><td>{row.sales}</td><td>{row.requested}</td><td className="decision-cell">{row.approved}</td><td>{row.produced}</td><td>{row.endingInventory}</td><td>{yen.format(row.profit)}</td></tr>)}</tbody></table></div></section>
 
-      <section className="erp-section"><div><div className="eyebrow light">THE PAIN OF DISCONNECTED DATA</div><h2>欲しかった情報は、社内に存在していました</h2><p>販売実績、店舗在庫、利益は、店舗や経理には見えていました。しかしSCMには届いていませんでした。情報が部門ごとに分散すると、全社最適の判断が難しくなります。</p></div><div className="erp-grid">{['販売実績', '店舗在庫', '発注履歴', '生産実績', '売上', '累計利益'].map((item) => <span key={item}>🔒 {item}</span>)}</div></section>
-      <section className="reflection"><h2>判断を振り返りましょう</h2><ul><li>実際の需要を知っていたら、どのラウンドの承認数を変えましたか？</li><li>店舗の希望発注数と実需要には、どのような差がありましたか？</li><li>意思決定のために、最も欲しかった社内情報は何ですか？</li></ul><p className="next-mode-note">次のフェーズでは、ERPによってこれらの情報を見られるモードを追加します。</p></section>
+      <section className="erp-section"><div><div className="eyebrow light">{state.erpPurchased ? 'CONNECTED DATA, BETTER JUDGMENT' : 'THE PAIN OF DISCONNECTED DATA'}</div><h2>{state.erpPurchased ? 'ERPは答えではなく、判断のための共通基盤です' : '欲しかった情報は、社内に存在していました'}</h2><p>{state.erpPurchased ? '販売・在庫・生産・会計の数字を同じレポートで確認できました。それでも、ニュースの解釈と将来需要の予測はプレイヤーの判断です。' : '販売実績、店舗在庫、利益は企業内に存在していましたが、SCMには届いていませんでした。情報が部門ごとに分散すると、全社最適の判断が難しくなります。'}</p></div><div className="erp-grid">{['販売実績', '店舗在庫', '発注履歴', '生産実績', '売上', '累計利益'].map((item) => <span key={item}>{state.erpPurchased ? '✓' : '🔒'} {item}</span>)}</div></section>
+      <section className="reflection"><h2>判断を振り返りましょう</h2><ul>{state.erpPurchased ? <><li>ERP導入の前後で、承認数の決め方はどう変わりましたか？</li><li>販売実績、在庫、利益のどの情報が最も役立ちましたか？</li><li>ERPが見せた数字と外部ニュースを、どのように組み合わせましたか？</li></> : <><li>実際の需要を知っていたら、どのラウンドの承認数を変えましたか？</li><li>店舗の希望発注数と実需要には、どのような差がありましたか？</li><li>意思決定のために、最も欲しかった社内情報は何ですか？</li></>}</ul>{!isErpMode && <p className="next-mode-note">「SCM＋ERP」モードで、同じ条件の判断がどう変わるか比較できます。</p>}</section>
       <div className="result-actions"><button className="primary" onClick={restart}>もう一度挑戦する <span>→</span></button><button className="secondary" onClick={exit}>モード選択へ戻る</button></div>
     </main>
   )
@@ -358,9 +406,9 @@ export default function App() {
     const startMode = (mode: GameModeId, tutorial = true) => setState({ ...createInitialState(mode), started: true, tutorial })
     const startGuided = (tutorial: boolean) => startMode('guided', tutorial)
     if (state.mode === null || !state.started) return <><Landing onStart={startGuided} onExplore={() => document.getElementById('game-modes')?.scrollIntoView({ behavior: 'smooth' })} /><ModeSelection onSelect={(mode) => startMode(mode)} /></>
-    if (state.mode === 'scm' && state.phase === 'scm-decision') return <ScmDecisionPhase state={state} update={setState} />
-    if (state.mode === 'scm' && state.phase === 'scm-feedback') return <ScmFeedbackPhase state={state} update={setState} />
-    if (state.mode === 'scm' && state.phase === 'finished') return <ScmFinished state={state} restart={() => startMode('scm')} exit={() => setState(createInitialState())} />
+    if ((state.mode === 'scm' || state.mode === 'scm-erp') && state.phase === 'scm-decision') return <ScmDecisionPhase state={state} update={setState} />
+    if ((state.mode === 'scm' || state.mode === 'scm-erp') && state.phase === 'scm-feedback') return <ScmFeedbackPhase state={state} update={setState} />
+    if ((state.mode === 'scm' || state.mode === 'scm-erp') && state.phase === 'finished') return <ScmFinished state={state} restart={() => startMode(state.mode as GameModeId)} exit={() => setState(createInitialState())} />
     if (state.phase === 'store') return <StorePhase state={state} update={setState} />
     if (state.phase === 'hq') return <HqPhase state={state} update={setState} />
     if (state.phase === 'factory') return <FactoryPhase state={state} update={setState} />

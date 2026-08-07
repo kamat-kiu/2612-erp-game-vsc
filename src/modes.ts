@@ -41,8 +41,7 @@ export const GAME_MODES: readonly GameModeDefinition[] = [
     description: 'ERPを導入して、販売・在庫・利益・発注履歴を活用する意思決定を体験します。',
     player: '1人 / SCM担当',
     rounds: 6,
-    available: false,
-    nextPhase: '開発予定',
+    available: true,
   },
   {
     id: 'group',

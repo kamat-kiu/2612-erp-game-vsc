@@ -5,6 +5,8 @@ describe('game rules', () => {
   it('モードごとにラウンド設定を分離する', () => {
     expect(getGameSettings('guided').rounds).toBe(4)
     expect(getGameSettings('scm').demands).toEqual([4, 4, 20, 15, 10, 4])
+    expect(getGameSettings('scm-erp').factoryCapacity).toBe(15)
+    expect(getGameSettings('scm-erp').erpCost).toBe(1000)
   })
 
   it('選択したモードの初期状態を作る', () => {
@@ -72,5 +74,19 @@ describe('game rules', () => {
   it('全ラウンドを集計する', () => {
     const first = calculateRound({ ...initialState, requested: 4, approved: 4, produced: 4 })
     expect(totals([first])).toMatchObject({ revenue: 800, productionCost: 400, sales: 4 })
+  })
+
+  it('ERP導入ラウンドに導入費を計上する', () => {
+    const result = calculateRound({
+      ...createInitialState('scm-erp'),
+      round: 3,
+      requested: 4,
+      approved: 4,
+      produced: 4,
+      erpPurchased: true,
+      erpPurchaseRound: 3,
+    })
+    expect(result.erpCost).toBe(1000)
+    expect(result.profit).toBe(600)
   })
 })

@@ -77,10 +77,11 @@ export function scmTotals(history: RoundResult[]) {
       revenue: sum.revenue + row.revenue,
       productionCost: sum.productionCost + row.productionCost,
       disposalCost: sum.disposalCost + row.disposalCost,
+      erpCost: sum.erpCost + (row.erpCost ?? 0),
       sales: sum.sales + row.sales,
       shortage: sum.shortage + row.shortage,
       produced: sum.produced + row.produced,
     }),
-    { profit: 0, revenue: 0, productionCost: 0, disposalCost: 0, sales: 0, shortage: 0, produced: 0 },
+    { profit: 0, revenue: 0, productionCost: 0, disposalCost: 0, erpCost: 0, sales: 0, shortage: 0, produced: 0 },
   )
 }
