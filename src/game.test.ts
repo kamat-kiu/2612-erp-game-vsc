@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { calculateRound, finishAccounting, initialState, salesFor, totals } from './game'
+import { calculateRound, createInitialState, finishAccounting, getGameSettings, initialState, salesFor, totals } from './game'
 
 describe('game rules', () => {
+  it('モードごとにラウンド設定を分離する', () => {
+    expect(getGameSettings('guided').rounds).toBe(4)
+    expect(getGameSettings('scm').demands).toEqual([4, 4, 20, 15, 10, 4])
+  })
+
+  it('選択したモードの初期状態を作る', () => {
+    const state = createInitialState('scm')
+    expect(state.mode).toBe('scm')
+    expect(state.inventory).toBe(10)
+    expect(state.history).toEqual([])
+  })
+
   it('在庫を超えて販売しない', () => {
     expect(salesFor(8, 20)).toBe(8)
   })
