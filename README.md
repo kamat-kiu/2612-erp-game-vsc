@@ -2,6 +2,12 @@
 
 コンビニの鮭おにぎり販売を題材に、店舗・本部・工場・経理の情報分断と、ERPによる情報統合の価値を体験する個人向け学習ゲームです。
 
+## 公開版
+
+関係者レビュー用の公開版は、GitHub Pagesで利用できます。
+
+<https://kamat-kiu.github.io/2608-erp-game-demo/>
+
 ## Codespacesで起動
 
 1. GitHubのリポジトリ画面で **Code → Codespaces → Create codespace on main** を選択
