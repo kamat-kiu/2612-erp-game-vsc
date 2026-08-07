@@ -55,9 +55,9 @@ export function getGameSettings(mode: GameModeId | null): GameSettings {
   return GAME_SETTINGS[mode ?? 'guided']
 }
 
-export type Phase = 'store' | 'hq' | 'factory' | 'accounting' | 'finished'
+export type Phase = 'store' | 'hq' | 'factory' | 'accounting' | 'scm-decision' | 'scm-feedback' | 'finished'
 
-export type Reason = '在庫不足への対応' | '売れ行きを懸念' | '過剰在庫防止' | 'その他'
+export type Reason = '在庫不足への対応' | '売れ行きを懸念' | '過剰在庫防止' | '店舗発注を重視' | '外部ニュースを重視' | '需要変化を予測' | 'その他'
 
 export interface RoundResult {
   round: number
@@ -111,6 +111,7 @@ export function createInitialState(mode: GameModeId | null = null): GameState {
   return {
     ...initialState,
     mode,
+    phase: mode === 'scm' || mode === 'scm-erp' ? 'scm-decision' : 'store',
     inventory: settings.initialInventory,
     history: [],
   }

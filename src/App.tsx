@@ -12,6 +12,7 @@ import {
   type Reason,
 } from './game'
 import { GAME_MODES } from './modes'
+import { advanceScmRound, getScmBriefing, scmTotals, submitScmDecision } from './scm'
 
 const STORAGE_KEY = 'erp-convenience-store-game-v2'
 const LEGACY_STORAGE_KEY = 'erp-convenience-store-game-v1'
@@ -96,7 +97,7 @@ function ModeSelection({ onSelect }: { onSelect: (mode: GameModeId) => void }) {
           </article>
         ))}
       </section>
-      <p className="mode-note">現在は「ガイド付きプレイ」を利用できます。各モードは段階的に追加します。</p>
+      <p className="mode-note">現在は「ガイド付きプレイ」と「SCMチャレンジ」を利用できます。各モードは段階的に追加します。</p>
     </section>
   )
 }
@@ -251,6 +252,87 @@ function AccountingPhase({ state, update }: { state: GameState; update: (state: 
   )
 }
 
+function ScmDecisionPhase({ state, update }: { state: GameState; update: (state: GameState) => void }) {
+  const settings = getGameSettings(state.mode)
+  const briefing = getScmBriefing(state)
+  const [approved, setApproved] = useState(Math.min(briefing.storeRequest, settings.factoryCapacity))
+  const [reason, setReason] = useState<Reason>('店舗発注を重視')
+  const reasons: Reason[] = ['店舗発注を重視', '外部ニュースを重視', '需要変化を予測', '過剰在庫防止', 'その他']
+
+  return (
+    <main className="game-main scm-main">
+      <RoleIntro role="SCM CHALLENGE / 本部需給計画" title="限られた情報で、生産量を決める" text="店舗から届く発注依頼と外部ニュースだけを手掛かりに、工場へ承認する数量を決めてください。" />
+      <div className="scm-context"><span>あなたの担当</span><strong>SCM</strong><small>店舗・工場・経理はAIが担当</small></div>
+
+      <section className="scm-inputs">
+        <article className="document-card">
+          <div className="document-head"><span>店舗AIからの伝票</span><small>ROUND {state.round}</small></div>
+          <p>次ラウンドに向けた希望発注数</p>
+          <strong>{briefing.storeRequest}<small>個</small></strong>
+          <div className="signature">FROM　店舗担当AI</div>
+        </article>
+        <article className="news-card">
+          <div className="eyebrow">EXTERNAL NEWS</div>
+          <h2>今週の外部ニュース</h2>
+          <p>{briefing.news ?? '今週、意思決定に利用できる外部ニュースはありません。'}</p>
+          <small>※店舗の販売実績ではなく、外部から得られた情報です。</small>
+        </article>
+      </section>
+
+      <section className="hidden-information" aria-label="現在は利用できない社内情報">
+        <div><span>販売実績</span><strong>非公開</strong></div>
+        <div><span>現在店舗在庫</span><strong>非公開</strong></div>
+        <div><span>累計利益</span><strong>非公開</strong></div>
+      </section>
+
+      {state.history.length > 0 && <section className="approval-history"><span>あなたの過去の承認</span>{state.history.map((row) => <strong key={row.round}>R{row.round}　{row.approved}個</strong>)}</section>}
+
+      <section className="decision-panel stack scm-decision">
+        <div><div className="eyebrow">YOUR DECISION</div><h2>工場への承認数量</h2><p>工場の生産能力は最大{settings.factoryCapacity}個です。店舗希望数をそのまま承認する必要はありません。</p></div>
+        <div className="production-input"><NumberInput value={approved} onChange={setApproved} max={settings.factoryCapacity} />{approved === settings.factoryCapacity && <p className="limit-message" role="status">上限に達しました。工場の生産能力は最大{settings.factoryCapacity}個です。</p>}</div>
+        <fieldset><legend>判断で最も重視したもの</legend><div className="reason-grid scm-reasons">{reasons.map((item) => <label className={reason === item ? 'selected' : ''} key={item}><input type="radio" name="scm-reason" checked={reason === item} onChange={() => setReason(item)} />{item}</label>)}</div></fieldset>
+        <button className="primary" onClick={() => update(submitScmDecision({ ...state, reason }, approved))}>承認伝票を工場へ送る <span>→</span></button>
+      </section>
+    </main>
+  )
+}
+
+function ScmFeedbackPhase({ state, update }: { state: GameState; update: (state: GameState) => void }) {
+  const result = state.history.at(-1)!
+  const settings = getGameSettings(state.mode)
+  const lastRound = state.round === settings.rounds
+  return (
+    <main className="game-main scm-main">
+      <RoleIntro role="AI PROCESSING COMPLETE" title={`ラウンド${state.round}の処理が完了しました`} text="あなたの承認伝票を受け取り、工場AIと経理AIが処理を完了しました。" />
+      <section className="ai-process">
+        <div className="done"><span>01</span><div><small>SCM / あなた</small><strong>{result.approved}個を承認</strong></div></div>
+        <div className="done"><span>02</span><div><small>FACTORY AI</small><strong>{result.produced}個を生産</strong></div></div>
+        <div className="done private"><span>03</span><div><small>ACCOUNTING AI</small><strong>経営成績を集計</strong><p>売上・在庫・利益はSCMに共有されません</p></div></div>
+      </section>
+      <div className="guide warning">🔒 今見えていない情報も、企業内には存在しています。限られた情報のまま次の判断へ進みます。</div>
+      <button className="primary wide" onClick={() => update(advanceScmRound(state))}>{lastRound ? '全社の最終レポートを見る' : `ラウンド${state.round + 1}へ進む`} <span>→</span></button>
+    </main>
+  )
+}
+
+function ScmFinished({ state, restart, exit }: { state: GameState; restart: () => void; exit: () => void }) {
+  const sum = scmTotals(state.history)
+  const serviceRate = Math.round((sum.sales / Math.max(sum.sales + sum.shortage, 1)) * 100)
+  return (
+    <main className="results-main scm-results">
+      <div className="eyebrow">SCM CHALLENGE · FINAL REPORT</div><h1>全社情報を開示します</h1><p>6ラウンドを終え、経理AIが持っていた販売・在庫・利益の全情報が届きました。</p>
+      <section className="score"><span>最終利益</span><strong>{yen.format(sum.profit)}</strong><small>ERPなし · 限定情報での意思決定結果</small></section>
+      <section className="result-cards"><InfoCard label="販売数" value={`${sum.sales}個`} /><InfoCard label="欠品数" value={`${sum.shortage}個`} /><InfoCard label="需要充足率" value={`${serviceRate}%`} /><InfoCard label="廃棄コスト" value={yen.format(sum.disposalCost)} /></section>
+
+      <section className="round-table-panel"><div className="eyebrow">INFORMATION REVEALED</div><h2>ラウンド別の全社実績</h2><div className="round-table-wrap"><table className="round-table"><thead><tr><th>Round</th><th>需要</th><th>販売</th><th>店舗発注</th><th>SCM承認</th><th>生産</th><th>終了在庫</th><th>利益</th></tr></thead><tbody>{state.history.map((row) => <tr key={row.round}><th>R{row.round}</th><td>{row.demand}</td><td>{row.sales}</td><td>{row.requested}</td><td className="decision-cell">{row.approved}</td><td>{row.produced}</td><td>{row.endingInventory}</td><td>{yen.format(row.profit)}</td></tr>)}</tbody></table></div></section>
+
+      <section className="erp-section"><div><div className="eyebrow light">THE PAIN OF DISCONNECTED DATA</div><h2>欲しかった情報は、社内に存在していました</h2><p>販売実績、店舗在庫、利益は、店舗や経理には見えていました。しかしSCMには届いていませんでした。情報が部門ごとに分散すると、全社最適の判断が難しくなります。</p></div><div className="erp-grid">{['販売実績', '店舗在庫', '発注履歴', '生産実績', '売上', '累計利益'].map((item) => <span key={item}>🔒 {item}</span>)}</div></section>
+      <section className="reflection"><h2>判断を振り返りましょう</h2><ul><li>実際の需要を知っていたら、どのラウンドの承認数を変えましたか？</li><li>店舗の希望発注数と実需要には、どのような差がありましたか？</li><li>意思決定のために、最も欲しかった社内情報は何ですか？</li></ul><p className="next-mode-note">次のフェーズでは、ERPによってこれらの情報を見られるモードを追加します。</p></section>
+      <div className="result-actions"><button className="primary" onClick={restart}>もう一度挑戦する <span>→</span></button><button className="secondary" onClick={exit}>モード選択へ戻る</button></div>
+    </main>
+  )
+}
+
 function Finished({ state, restart, exit }: { state: GameState; restart: () => void; exit: () => void }) {
   const settings = getGameSettings(state.mode)
   const sum = totals(state.history)
@@ -273,8 +355,12 @@ export default function App() {
   const [state, setState] = useState<GameState>(restore)
   useEffect(() => localStorage.setItem(STORAGE_KEY, JSON.stringify(state)), [state])
   const content = useMemo(() => {
-    const startGuided = (tutorial: boolean) => setState({ ...createInitialState('guided'), started: true, tutorial })
-    if (state.mode === null || !state.started) return <><Landing onStart={startGuided} onExplore={() => document.getElementById('game-modes')?.scrollIntoView({ behavior: 'smooth' })} /><ModeSelection onSelect={() => startGuided(true)} /></>
+    const startMode = (mode: GameModeId, tutorial = true) => setState({ ...createInitialState(mode), started: true, tutorial })
+    const startGuided = (tutorial: boolean) => startMode('guided', tutorial)
+    if (state.mode === null || !state.started) return <><Landing onStart={startGuided} onExplore={() => document.getElementById('game-modes')?.scrollIntoView({ behavior: 'smooth' })} /><ModeSelection onSelect={(mode) => startMode(mode)} /></>
+    if (state.mode === 'scm' && state.phase === 'scm-decision') return <ScmDecisionPhase state={state} update={setState} />
+    if (state.mode === 'scm' && state.phase === 'scm-feedback') return <ScmFeedbackPhase state={state} update={setState} />
+    if (state.mode === 'scm' && state.phase === 'finished') return <ScmFinished state={state} restart={() => startMode('scm')} exit={() => setState(createInitialState())} />
     if (state.phase === 'store') return <StorePhase state={state} update={setState} />
     if (state.phase === 'hq') return <HqPhase state={state} update={setState} />
     if (state.phase === 'factory') return <FactoryPhase state={state} update={setState} />
@@ -282,5 +368,5 @@ export default function App() {
     return <Finished state={state} restart={() => setState({ ...createInitialState(state.mode), started: true, tutorial: state.tutorial })} exit={() => setState(createInitialState())} />
   }, [state])
 
-  return <div className="app"><Header state={state} />{state.started && state.phase !== 'finished' && <Progress phase={state.phase} />}{content}<footer>ERP LAB · EDUCATIONAL BUSINESS SIMULATION</footer></div>
+  return <div className="app"><Header state={state} />{state.started && state.mode === 'guided' && state.phase !== 'finished' && <Progress phase={state.phase} />}{content}<footer>ERP LAB · EDUCATIONAL BUSINESS SIMULATION</footer></div>
 }

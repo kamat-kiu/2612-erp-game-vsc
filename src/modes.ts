@@ -31,8 +31,7 @@ export const GAME_MODES: readonly GameModeDefinition[] = [
     description: 'あなたはSCM担当。店舗・工場・経理はAIが担当し、6ラウンドの利益最大化に挑みます。',
     player: '1人 / SCM担当',
     rounds: 6,
-    available: false,
-    nextPhase: '次のフェーズで追加',
+    available: true,
   },
   {
     id: 'scm-erp',
