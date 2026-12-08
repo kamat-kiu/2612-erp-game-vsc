@@ -9,6 +9,22 @@ export const SCM_NEWS: readonly (string | null)[] = [
   '新商品が話題となり、この商品のSNS投稿はほとんど見られなくなっています。',
 ]
 
+// SCM＋ERPモード用（第15回）。各ラウンドのニュースは次ラウンドの需要を示唆する。
+// 話題は去っていくが、常連客が定着して需要は高止まりする。
+export const SCM_ERP_NEWS: readonly (string | null)[] = [
+  '地元の情報番組で、このおにぎりが紹介されました。',
+  '人気インフルエンサーがこのおにぎりを紹介。SNSで急速に話題になっています。',
+  'SNSでの投稿数はピークを過ぎ、減少し始めています。',
+  'SNSの話題ランキングからは外れました。一方、店舗では「また買いに来た」という声も聞かれます。',
+  '新商品が話題となり、この商品のSNS投稿はほとんど見られなくなっています。',
+  null,
+]
+
+export function getScmNews(state: GameState): string | null {
+  const news = state.mode === 'scm-erp' ? SCM_ERP_NEWS : SCM_NEWS
+  return news[state.round - 1] ?? null
+}
+
 const STORE_AI_BIAS = [0, 1, 0, 1, 0, -1] as const
 
 export interface ScmBriefing {
@@ -28,7 +44,7 @@ export function getScmBriefing(state: GameState): ScmBriefing {
   const storeRequest = Math.max(0, desiredInventory - privateRemainingInventory)
 
   return {
-    news: SCM_NEWS[state.round - 1],
+    news: getScmNews(state),
     storeRequest,
     privateDemand,
     privateSales,

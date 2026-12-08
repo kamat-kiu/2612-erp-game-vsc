@@ -34,7 +34,8 @@ export const GAME_SETTINGS: Record<GameModeId, GameSettings> = {
   'scm-erp': {
     rounds: 6,
     initialInventory: 10,
-    demands: [4, 4, 20, 15, 10, 4],
+    // 第15回用シナリオ「話題後も定着」：SCMチャレンジとは別の需要（終了画面で答えが分からないように）
+    demands: [4, 8, 18, 14, 14, 12],
     salePrice: 200,
     productionCost: 100,
     disposalCost: 100,

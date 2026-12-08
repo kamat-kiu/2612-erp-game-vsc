@@ -6,6 +6,8 @@ describe('game rules', () => {
     expect(getGameSettings('guided').rounds).toBe(4)
     expect(getGameSettings('scm').demands).toEqual([4, 4, 20, 15, 10, 4])
     expect(getGameSettings('scm-erp').factoryCapacity).toBe(15)
+    expect(getGameSettings('scm-erp').demands).toEqual([4, 8, 18, 14, 14, 12])
+    expect(getGameSettings('scm-erp').demands).not.toEqual(getGameSettings('scm').demands)
     expect(getGameSettings('scm-erp').erpCost).toBe(1000)
   })
 

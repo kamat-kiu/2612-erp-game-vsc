@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createInitialState, getGameSettings } from './game'
-import { advanceScmRound, getScmBriefing, submitScmDecision } from './scm'
+import { advanceScmRound, getScmBriefing, SCM_ERP_NEWS, SCM_NEWS, submitScmDecision } from './scm'
 
 describe('SCM challenge', () => {
   it('6ラウンドのSCM初期状態を作る', () => {
@@ -50,5 +50,11 @@ describe('SCM challenge', () => {
     expect(state.phase).toBe('finished')
     expect(state.history).toHaveLength(6)
     expect(state.history[5].disposalCost).toBeGreaterThanOrEqual(0)
+  })
+
+  it('SCM＋ERPモードは専用のニュースを使う', () => {
+    expect(getScmBriefing(createInitialState('scm')).news).toBe(SCM_NEWS[0])
+    expect(getScmBriefing(createInitialState('scm-erp')).news).toBe(SCM_ERP_NEWS[0])
+    expect(SCM_ERP_NEWS).toHaveLength(6)
   })
 })
