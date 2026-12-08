@@ -6,7 +6,7 @@
 
 関係者レビュー用の公開版は、GitHub Pagesで利用できます。
 
-<https://kamat-kiu.github.io/2608-erp-game-demo/>
+<https://kamat-kiu.github.io/2612-erp-game-vsc/>
 
 ## Codespacesで起動
 
